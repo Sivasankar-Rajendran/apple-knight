@@ -3,7 +3,7 @@
 A platform game for grades 1–10. Doors along the way open when you answer a Maths or English question.
 It is plain HTML and JavaScript with no build step, and runs in desktop and mobile browsers.
 
-**Play:** https://sivasankar-rajendran.github.io/knight-scholar/
+**Play:** https://sivasankar-rajendran.github.io/apple-knight/
 
 ## Controls
 
