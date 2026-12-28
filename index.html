@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Knight Scholar: Orchard Quest</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; background: #0f1720; overflow: hidden;
+    font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+    height: 100%; width: 100%;
+  }
+  #wrap {
+    position: relative; width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+  canvas {
+    background: linear-gradient(#8ecae6 0%, #a8d8ea 45%, #cdeac0 100%);
+    image-rendering: pixelated;
+    max-width: 100vw; max-height: 100vh;
+    box-shadow: 0 0 60px rgba(0,0,0,0.5);
+  }
+  #hud {
+    position: absolute; top: 14px; left: 18px; right: 18px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; font-weight: bold; color: #fff;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+  }
+  #hearts { display: flex; gap: 4px; }
+  .heart { width: 24px; height: 24px; }
+  #hudRight { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+  #coins { font-size: 18px; display:flex; align-items:center; gap:6px; }
+  #coinIcon { width:18px; height:18px; }
+  #levelTag { font-size: 15px; opacity: 0.9; }
+  #msgOverlay, #gradeOverlay, #quizOverlay, #levelSelectOverlay, #progressOverlay {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    align-items: center; justify-content: center; background: rgba(10,15,20,0.85);
+    color: #fff; text-align: center; gap: 16px; padding: 20px; box-sizing: border-box;
+  }
+  #msgOverlay h1, #gradeOverlay h1 { font-size: 38px; margin: 0; letter-spacing: 1px; }
+  #msgOverlay p, #gradeOverlay p { margin: 0; opacity: 0.85; font-size: 15px; max-width: 480px; }
+  #msgOverlay button, #gradeOverlay button.primary {
+    padding: 12px 28px; font-size: 18px; font-weight: bold; cursor: pointer;
+    border: none; border-radius: 8px; background: #d97757; color: #fff;
+    box-shadow: 0 4px 0 #a75a3f;
+  }
+  #msgOverlay button:active, .primary:active { box-shadow: 0 1px 0 #a75a3f; transform: translateY(3px); }
+  #gradeGrid { display: grid; grid-template-columns: repeat(5, 64px); gap: 10px; }
+  .gradeBtn {
+    width: 64px; height: 64px; border-radius: 10px; border: none; cursor: pointer;
+    background: rgba(255,255,255,0.15); color: #fff; font-size: 22px; font-weight: bold;
+    border: 2px solid rgba(255,255,255,0.3);
+  }
+  .gradeBtn.selected { background: #d97757; border-color: #ffb499; }
+  .gradeBtn:hover { background: rgba(255,255,255,0.3); }
+  #touchControls {
+    position: absolute; bottom: 16px; left: 0; right: 0;
+    display: flex; justify-content: space-between; padding: 0 16px;
+    pointer-events: none;
+  }
+  #touchControls .side { display: flex; gap: 10px; pointer-events: all; }
+  .tbtn {
+    width: 56px; height: 56px; border-radius: 50%; border: none;
+    background: rgba(255,255,255,0.25); color: #fff; font-size: 21px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center; user-select: none;
+    -webkit-user-select: none; touch-action: manipulation;
+  }
+  .tbtn:active { background: rgba(255,255,255,0.45); }
+  #hint {
+    position: absolute; bottom: 12px; left: 0; right: 0; text-align: center;
+    color: rgba(255,255,255,0.7); font-size: 13px; pointer-events: none;
+  }
+  /* Quiz door overlay */
+  #quizOverlay { background: rgba(8,12,18,0.92); }
+  #quizBadge {
+    font-size: 13px; text-transform: uppercase; letter-spacing: 2px; opacity: 0.7;
+  }
+  #quizQ {
+    font-size: 26px; font-weight: bold; max-width: 640px; line-height: 1.4;
+  }
+  #quizOptions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: min(560px, 90vw);
+  }
+  .quizOpt {
+    padding: 16px 10px; font-size: 18px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.08); color: #fff; cursor: pointer; font-weight: 600;
+  }
+  .quizOpt:hover { background: rgba(255,255,255,0.2); }
+  .quizOpt.correct { background: #4caf50; border-color: #7fd987; }
+  .quizOpt.wrong { background: #d94a4a; border-color: #ff8a8a; }
+  #quizFeedback { font-size: 16px; min-height: 22px; font-weight: bold; }
+  #doorPrompt {
+    position: absolute; display: none; color: #fff; font-size: 14px; font-weight: bold;
+    background: rgba(0,0,0,0.55); padding: 4px 10px; border-radius: 8px; pointer-events: none;
+    transform: translate(-50%, -140%);
+  }
+  #backBtn {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.4); color: #fff; border: 2px solid rgba(255,255,255,0.35);
+    border-radius: 8px; padding: 6px 14px; font-size: 15px; font-weight: bold; cursor: pointer;
+    letter-spacing: 1px; z-index: 5;
+  }
+  #backBtn:hover { background: rgba(0,0,0,0.6); }
+  #xpRow { font-size: 15px; color: #ffe08a; }
+  .cornerBtn {
+    position: absolute; top: 14px; right: 18px;
+    background: rgba(0,0,0,0.4); color: #fff; border: 2px solid rgba(255,255,255,0.35);
+    border-radius: 8px; padding: 6px 10px; font-size: 16px; cursor: pointer; z-index: 5;
+  }
+  .cornerBtn:hover { background: rgba(0,0,0,0.6); }
+  #progressOverlay { display: none; }
+  #progressCard {
+    background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.25);
+    border-radius: 12px; padding: 18px 24px; width: min(420px, 90vw); text-align: left;
+  }
+  #progressCard .row { display: flex; justify-content: space-between; margin: 6px 0; font-size: 15px; }
+  #progressCard .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,0.15); overflow: hidden; margin-top: 3px; }
+  #progressCard .bar > div { height: 100%; background: #4caf50; }
+  #progressNote { font-size: 14px; opacity: 0.85; margin-top: 10px; }
+  #levelGrid { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; max-width: 640px; }
+  .levelCard {
+    width: 130px; padding: 16px 10px; border-radius: 12px; cursor: pointer;
+    background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.25); color: #fff;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .levelCard .num { font-size: 30px; font-weight: bold; }
+  .levelCard .status { font-size: 12px; opacity: 0.85; }
+  .levelCard.locked { opacity: 0.45; cursor: not-allowed; }
+  .levelCard:not(.locked):hover { background: rgba(255,255,255,0.25); border-color: #ffb499; }
+  #lsActions { display: flex; gap: 12px; margin-top: 6px; }
+  #lsActions button {
+    padding: 10px 20px; font-size: 15px; font-weight: bold; cursor: pointer;
+    border: none; border-radius: 8px; background: rgba(255,255,255,0.15); color: #fff;
+    border: 2px solid rgba(255,255,255,0.3);
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="960" height="540"></canvas>
+  <div id="hud">
+    <div id="hearts"></div>
+    <div id="hudRight">
+      <div id="levelTag">Level 1</div>
+      <div id="coins"><svg id="coinIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffd54a" stroke="#c9962e" stroke-width="2"/></svg><span id="coinCount">0</span></div>
+      <div id="xpRow">⭐ <span id="xpCount">0</span> XP</div>
+    </div>
+  </div>
+  <div id="doorPrompt">Walk in to answer!</div>
+  <button id="backBtn" title="Back to level select">|◀ Levels</button>
+  <button id="progressBtnInGame" title="View progress" class="cornerBtn">📊</button>
+  <div id="hint">← → move · PgUp / ↑ / W jump (press twice for double jump) · Space attack</div>
+  <div id="touchControls">
+    <div class="side">
+      <button class="tbtn" id="btnLeft">◀</button>
+      <button class="tbtn" id="btnRight">▶</button>
+    </div>
+    <div class="side">
+      <button class="tbtn" id="btnAttack">⚔</button>
+      <button class="tbtn" id="btnJump">▲</button>
+    </div>
+  </div>
+
+  <div id="gradeOverlay">
+    <h1>Knight Scholar</h1>
+    <p>Choose your grade (State Board). Doors along the way will test your English &amp; Maths at this level.</p>
+    <div id="gradeGrid"></div>
+    <button class="primary" id="gradeBtn" disabled>Continue</button>
+  </div>
+
+  <div id="levelSelectOverlay">
+    <h1>Choose a Level</h1>
+    <p>Grade <span id="lsGrade"></span> · <span id="lsStats"></span></p>
+    <div id="levelGrid"></div>
+    <div id="lsActions">
+      <button id="lsChangeGrade">Change Grade</button>
+    </div>
+  </div>
+
+  <div id="msgOverlay">
+    <h1 id="msgTitle">Knight Scholar</h1>
+    <p id="msgSub">Defend the orchard. Answer the doors. Reach every flag.</p>
+    <button id="msgBtn">Start Adventure</button>
+  </div>
+
+  <div id="quizOverlay">
+    <div id="quizBadge">Math Door</div>
+    <div id="quizQ">2 + 2 = ?</div>
+    <div id="quizOptions"></div>
+    <div id="quizFeedback"></div>
+  </div>
+
+  <div id="progressOverlay">
+    <h1>Your Progress</h1>
+    <div id="progressCard">
+      <div class="row"><strong>Total XP</strong><span id="pgXp">0</span></div>
+      <div class="row"><strong>Coins collected</strong><span id="pgCoins">0</span></div>
+      <div style="margin-top:14px;">
+        <div class="row"><span>Math accuracy</span><span id="pgMathPct">—</span></div>
+        <div class="bar"><div id="pgMathBar" style="width:0%"></div></div>
+      </div>
+      <div style="margin-top:10px;">
+        <div class="row"><span>English accuracy</span><span id="pgEngPct">—</span></div>
+        <div class="bar"><div id="pgEngBar" style="width:0%"></div></div>
+      </div>
+      <div id="progressNote"></div>
+    </div>
+    <button id="progressCloseBtn">Close</button>
+  </div>
+</div>
+
+<script>
+(function(){
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const GRAVITY = 0.62;
+const GROUND_FRICTION = 0.78;
+const GROUND_Y = 460;
+
+// ---------- Grade selection ----------
+let grade = 3;
+const gradeGrid = document.getElementById('gradeGrid');
+for (let g=1; g<=10; g++){
+  const b = document.createElement('button');
+  b.className = 'gradeBtn' + (g===grade ? ' selected':'');
+  b.textContent = g;
+  b.addEventListener('click', () => {
+    grade = g;
+    [...gradeGrid.children].forEach(c => c.classList.remove('selected'));
+    b.classList.add('selected');
+    document.getElementById('gradeBtn').disabled = false;
+  });
+  gradeGrid.appendChild(b);
+}
+document.getElementById('gradeBtn').disabled = false; // default grade 3 preselected
+[...gradeGrid.children][2].classList.add('selected');
+
+document.getElementById('gradeOverlay').style.display = 'flex';
+document.getElementById('gradeBtn').addEventListener('click', () => {
+  document.getElementById('gradeOverlay').style.display = 'none';
+  initSessionForGrade();
+  showLevelSelect();
+});
+
+// ---------- Input ----------
+const keys = {};
+// Treat "jump" as a single logical key, fed by PageUp (primary), ArrowUp and
+// KeyW (fallback, since many laptop keyboards only reach PageUp via Fn and
+// some browsers/keyboards don't report it consistently).
+const JUMP_CODES = ['PageUp','ArrowUp','KeyW','Numpad9'];
+function setJump(v){ keys['PageUp'] = v; }
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (JUMP_CODES.includes(e.code) || e.key === 'PageUp') setJump(true);
+  if (['ArrowLeft','ArrowRight','ArrowUp','Space','PageUp'].includes(e.code)) e.preventDefault();
+  if (quizActive){
+    const n = parseInt(e.key);
+    if (n>=1 && n<=4) selectQuizOption(n-1);
+  }
+});
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (JUMP_CODES.includes(e.code) || e.key === 'PageUp') setJump(false);
+});
+
+function bindTouch(id, code){
+  const el = document.getElementById(id);
+  const set = v => e => { e.preventDefault(); keys[code] = v; };
+  el.addEventListener('touchstart', set(true), {passive:false});
+  el.addEventListener('touchend', set(false), {passive:false});
+  el.addEventListener('mousedown', set(true));
+  el.addEventListener('mouseup', set(false));
+  el.addEventListener('mouseleave', set(false));
+}
+bindTouch('btnLeft','ArrowLeft');
+bindTouch('btnRight','ArrowRight');
+bindTouch('btnJump','PageUp');
+bindTouch('btnAttack','Space');
+
+// ---------- Question generation ----------
+function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+function makeOptions(correct, distractors){
+  const set = new Set([correct, ...distractors]);
+  while (set.size < 4){ set.add(correct + randInt(-5,5) || correct+1); }
+  const opts = shuffle([...set]).slice(0,4);
+  if (!opts.includes(correct)){ opts[randInt(0,3)] = correct; }
+  return opts;
+}
+
+function generateMathQuestion(g){
+  if (g <= 2){
+    const a = randInt(1,10), b = randInt(1,10);
+    const op = Math.random() < 0.5 ? '+' : '-';
+    let ansA=a, ansB=b;
+    if (op === '-' && a < b){ [ansA,ansB] = [b,a]; }
+    const correct = op === '+' ? ansA+ansB : ansA-ansB;
+    return { q: `${ansA} ${op} ${ansB} = ?`, options: makeOptions(correct, [correct+1, correct-1, correct+2]), answer: correct };
+  }
+  if (g <= 4){
+    const type = randInt(0,2);
+    if (type === 0){
+      const a = randInt(10,90), b = randInt(10,90);
+      const op = Math.random() < 0.5 ? '+' : '-';
+      let ansA=a, ansB=b;
+      if (op==='-' && a<b) [ansA,ansB]=[b,a];
+      const correct = op==='+' ? ansA+ansB : ansA-ansB;
+      return { q: `${ansA} ${op} ${ansB} = ?`, options: makeOptions(correct,[correct+2,correct-3,correct+5]), answer: correct };
+    } else {
+      const a = randInt(2,9), b = randInt(2,9);
+      const correct = a*b;
+      return { q: `${a} × ${b} = ?`, options: makeOptions(correct,[correct+a,correct-b,correct+2]), answer: correct };
+    }
+  }
+  if (g <= 6){
+    const type = randInt(0,2);
+    if (type === 0){
+      const a = randInt(12,25), b = randInt(2,9);
+      const correct = a*b;
+      return { q: `${a} × ${b} = ?`, options: makeOptions(correct,[correct+a,correct-b,correct+b]), answer: correct };
+    } else if (type === 1){
+      const b = randInt(2,9), correct = randInt(2,12);
+      const a = b*correct;
+      return { q: `${a} ÷ ${b} = ?`, options: makeOptions(correct,[correct+1,correct-1,correct+2]), answer: correct };
+    } else {
+      const whole = randInt(20,100);
+      const pct = [10,20,25,50][randInt(0,3)];
+      const correct = whole*pct/100;
+      return { q: `${pct}% of ${whole} = ?`, options: makeOptions(correct,[correct+5,correct-5,correct+10]), answer: correct };
+    }
+  }
+  if (g <= 8){
+    const type = randInt(0,2);
+    if (type === 0){
+      const x = randInt(2,15);
+      const b = randInt(2,10), c = x+b;
+      return { q: `x + ${b} = ${c}, x = ?`, options: makeOptions(x,[x+1,x-1,x+2]), answer: x };
+    } else if (type === 1){
+      const a = randInt(-12,12), b = randInt(-12,12);
+      const correct = a+b;
+      return { q: `${a} + (${b}) = ?`, options: makeOptions(correct,[correct+2,correct-2,correct+4]), answer: correct };
+    } else {
+      const side = randInt(3,15);
+      const correct = side*side;
+      return { q: `Area of a square with side ${side} cm = ? cm²`, options: makeOptions(correct,[side*4,correct+side,correct-side]), answer: correct };
+    }
+  }
+  // grade 9-10
+  const type = randInt(0,2);
+  if (type === 0){
+    const x = randInt(2,12), m = randInt(2,6), b = randInt(1,10);
+    const c = m*x+b;
+    return { q: `${m}x + ${b} = ${c}, x = ?`, options: makeOptions(x,[x+1,x-1,x+2]), answer: x };
+  } else if (type === 1){
+    const base = randInt(2,5), exp = randInt(2,4);
+    const correct = Math.pow(base, exp);
+    return { q: `${base}^${exp} = ?`, options: makeOptions(correct,[correct+base,correct-exp,correct*2]), answer: correct };
+  } else {
+    const l = randInt(4,20), w = randInt(3,15);
+    const correct = 2*(l+w);
+    return { q: `Perimeter of rectangle ${l}cm × ${w}cm = ? cm`, options: makeOptions(correct,[l*w,correct+2,correct-4]), answer: correct };
+  }
+}
+
+const englishBank = {
+  1: [
+    {q:"Which word means a baby dog?", options:["Cub","Puppy","Kitten","Calf"], answer:"Puppy"},
+    {q:"Opposite of 'big' is?", options:["Small","Tall","Fast","Loud"], answer:"Small"},
+    {q:"Which is a fruit?", options:["Apple","Carrot","Potato","Onion"], answer:"Apple"},
+    {q:"Choose the correct spelling.", options:["Cta","Cat","Cta","Atc"], answer:"Cat"},
+    {q:"'The sun is ___.' Fill the blank.", options:["hot","cold","blue","square"], answer:"hot"},
+  ],
+  2: [
+    {q:"Plural of 'box' is?", options:["Boxs","Boxes","Boxies","Box"], answer:"Boxes"},
+    {q:"Which word rhymes with 'cake'?", options:["Lake","Cat","Dog","Sun"], answer:"Lake"},
+    {q:"Opposite of 'up' is?", options:["Down","Left","Fast","In"], answer:"Down"},
+    {q:"Which is a naming word (noun)?", options:["Run","Happy","Table","Quickly"], answer:"Table"},
+    {q:"'She ___ to school every day.' (goes/go)", options:["goes","go","going","gone"], answer:"goes"},
+  ],
+  3: [
+    {q:"Which is an adjective?", options:["Beautiful","Run","Quickly","Table"], answer:"Beautiful"},
+    {q:"Past tense of 'go' is?", options:["Goed","Gone","Went","Going"], answer:"Went"},
+    {q:"Synonym of 'happy' is?", options:["Sad","Joyful","Angry","Tired"], answer:"Joyful"},
+    {q:"Which sentence is correct?", options:["He are tall.","He is tall.","He am tall.","He be tall."], answer:"He is tall."},
+    {q:"Antonym of 'difficult' is?", options:["Hard","Easy","Tough","Complex"], answer:"Easy"},
+  ],
+  4: [
+    {q:"Which is an adverb?", options:["Quickly","Table","Blue","Run"], answer:"Quickly"},
+    {q:"Choose the correctly punctuated sentence.", options:["where are you going","Where are you going?","where are you going.","Where are you going"], answer:"Where are you going?"},
+    {q:"Plural of 'child' is?", options:["Childs","Childes","Children","Child"], answer:"Children"},
+    {q:"Synonym of 'quick' is?", options:["Slow","Fast","Lazy","Late"], answer:"Fast"},
+    {q:"Which word is a preposition?", options:["Under","Jump","Green","Loudly"], answer:"Under"},
+  ],
+  5: [
+    {q:"Identify the verb: 'The cat sleeps quietly.'", options:["Cat","Sleeps","Quietly","The"], answer:"Sleeps"},
+    {q:"Choose the correct form: 'She has ___ the book.'", options:["read","reads","reading","readed"], answer:"read"},
+    {q:"Antonym of 'ancient' is?", options:["Old","Modern","Historic","Aged"], answer:"Modern"},
+    {q:"Which is a compound word?", options:["Sunflower","Yellow","Bright","Petal"], answer:"Sunflower"},
+    {q:"Choose the correct sentence.", options:["Neither of them is right.","Neither of them are right.","Neither of them be right.","Neither of them right."], answer:"Neither of them is right."},
+  ],
+  6: [
+    {q:"Identify the figure of speech: 'The wind whispered.'", options:["Simile","Metaphor","Personification","Hyperbole"], answer:"Personification"},
+    {q:"Synonym of 'enormous' is?", options:["Tiny","Huge","Narrow","Slow"], answer:"Huge"},
+    {q:"Choose the correct passive form: 'They built the house.'", options:["The house built them.","The house was built by them.","The house builds them.","The house is building them."], answer:"The house was built by them."},
+    {q:"Antonym of 'generous' is?", options:["Kind","Stingy","Giving","Warm"], answer:"Stingy"},
+    {q:"Which is a conjunction?", options:["Because","Quickly","Green","Jump"], answer:"Because"},
+  ],
+  7: [
+    {q:"Choose the correct sentence.", options:["He don't like tea.","He doesn't likes tea.","He doesn't like tea.","He not like tea."], answer:"He doesn't like tea."},
+    {q:"Synonym of 'abundant' is?", options:["Scarce","Plentiful","Rare","Little"], answer:"Plentiful"},
+    {q:"Identify the clause type: 'Although it rained, we played.'", options:["Main clause","Subordinate clause","Noun clause","No clause"], answer:"Subordinate clause"},
+    {q:"Antonym of 'permit' is?", options:["Allow","Forbid","Grant","Approve"], answer:"Forbid"},
+    {q:"Choose correct reported speech: He said, 'I am happy.'", options:["He said he is happy.","He said he was happy.","He said I am happy.","He says he was happy."], answer:"He said he was happy."},
+  ],
+  8: [
+    {q:"Identify the idiom's meaning: 'Break the ice'", options:["To argue","To start a conversation","To end friendship","To be cold"], answer:"To start a conversation"},
+    {q:"Synonym of 'reluctant' is?", options:["Eager","Unwilling","Willing","Bold"], answer:"Unwilling"},
+    {q:"Choose the correct sentence (subject-verb agreement).", options:["Each of the boys are ready.","Each of the boys is ready.","Each of the boys were ready.","Each of the boys be ready."], answer:"Each of the boys is ready."},
+    {q:"Antonym of 'optimistic' is?", options:["Hopeful","Pessimistic","Positive","Bright"], answer:"Pessimistic"},
+    {q:"Which is the correct conditional? 'If it rains, we ___ stay home.'", options:["will","would","had","were"], answer:"will"},
+  ],
+  9: [
+    {q:"Identify the literary device: 'Time is a thief.'", options:["Simile","Metaphor","Alliteration","Onomatopoeia"], answer:"Metaphor"},
+    {q:"Synonym of 'meticulous' is?", options:["Careless","Careful","Hasty","Sloppy"], answer:"Careful"},
+    {q:"Choose the correctly punctuated sentence.", options:["Its a beautiful day.","It's a beautiful day.","Its' a beautiful day.","It is a beautiful day, day."], answer:"It's a beautiful day."},
+    {q:"Antonym of 'benevolent' is?", options:["Kind","Malicious","Generous","Charitable"], answer:"Malicious"},
+    {q:"Choose the correct sentence.", options:["Neither the teacher nor the students was ready.","Neither the teacher nor the students were ready.","Neither the teacher or the students were ready.","Neither the teacher and students were ready."], answer:"Neither the teacher nor the students were ready."},
+  ],
+  10: [
+    {q:"Identify the tone: A passage describing a funeral in soft, slow words.", options:["Joyful","Somber","Sarcastic","Excited"], answer:"Somber"},
+    {q:"Synonym of 'ubiquitous' is?", options:["Rare","Everywhere","Hidden","Unique"], answer:"Everywhere"},
+    {q:"Choose the correct sentence.", options:["Had I known, I would have come.","Had I know, I would have come.","If I had known, I will come.","Had I known, I will come."], answer:"Had I known, I would have come."},
+    {q:"Antonym of 'candid' is?", options:["Honest","Deceptive","Frank","Open"], answer:"Deceptive"},
+    {q:"Identify the figure of speech: 'The classroom was a zoo.'", options:["Simile","Metaphor","Hyperbole","Personification"], answer:"Metaphor"},
+  ],
+};
+
+function generateEnglishQuestion(g){
+  const bank = englishBank[g] || englishBank[5];
+  const item = bank[randInt(0, bank.length-1)];
+  return { q: item.q, options: shuffle(item.options), answer: item.answer };
+}
+
+// ---------- Level definitions ----------
+// Doors block passage until solved. type: 'math' | 'english'
+// Door COUNT per level never changes with grade (2, 2, 3). Only how hard
+// they are to reach changes: higher grades push doors onto a little
+// staircase of platforms instead of sitting right on the ground.
+
+function tierForGrade(g){
+  if (g <= 2) return 0;
+  if (g <= 4) return 1;
+  if (g <= 6) return 2;
+  if (g <= 8) return 3;
+  return 4;
+}
+
+// small deterministic PRNG so a given grade always gets the same layout
+function mulberry32(seed){
+  return function(){
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Levels made ~50% longer than the original pass; flagX always sits
+// just before the end of the level.
+const LEVEL_BASE = [
+  { length:3600, flagX:3520, subjects:['math','english'],
+    doorFracs:[0.49, 0.79], spikeFracs:[0.39] },
+  { length:4200, flagX:4120, subjects:['english','math'],
+    doorFracs:[0.34, 0.64], spikeFracs:[0.25, 0.73] },
+  { length:4800, flagX:4720, subjects:['math','english','math'],
+    doorFracs:[0.30, 0.55, 0.77], spikeFracs:[0.23, 0.65, 0.87] },
+];
+
+// Builds the 3 levels for a given difficulty tier (0..4, derived from grade).
+function buildLevels(tier){
+  return LEVEL_BASE.map((base, levelIdx) => buildOneLevel(base, levelIdx, tier));
+}
+
+function buildOneLevel(base, levelIdx, tier){
+  const rng = mulberry32(tier*1000 + levelIdx*37 + 7);
+  const length = base.length;
+  const platforms = [ {x:0, y:GROUND_Y, w:length, h:80} ];
+  const moving = [];
+  const spikes = [];
+  const coins = [];
+  const doors = [];
+  const reserved = []; // [x1,x2] zones to keep clear of decor platforms/enemies
+
+  const STEP_W = 110, STEP_H_GAIN = 68;
+  const stepCount = tier <= 1 ? 0 : tier - 1; // 0,0,1,2,3 staircase steps per door
+
+  // ---- spikes FIRST (ground hazards) so doors/staircases can be kept clear of them ----
+  base.spikeFracs.forEach((frac, i) => {
+    const sx = Math.round(frac * length);
+    const w = 50 + Math.round(rng()*20);
+    spikes.push({x: sx, y: GROUND_Y-18, w, h:18});
+    reserved.push([sx-50, sx+w+50]);
+  });
+
+  function stepX0(doorX, steps, w){ return doorX - steps*w*0.9 - 20; }
+  function doorFootprint(doorX){
+    return stepCount > 0
+      ? [stepX0(doorX, stepCount, STEP_W) - 20, doorX + STEP_W]
+      : [doorX - 90, doorX + 90];
+  }
+  function clearOfReserved([a,b]){
+    return !reserved.some(([x1,x2]) => a < x2 && b > x1);
+  }
+
+  // ---- doors (fixed count per level; only reach-difficulty changes) ----
+  // The door's fixed fraction position is a starting guess; if its staircase
+  // footprint would land on a spike (or another door's zone - this grows with
+  // tier since taller staircases reach further back), nudge it sideways
+  // until it finds a clear spot instead of forcing an overlap.
+  base.doorFracs.forEach((frac, i) => {
+    let doorX = Math.round(frac * length);
+    const subject = base.subjects[i];
+
+    if (!clearOfReserved(doorFootprint(doorX))){
+      const offsets = [60,-60,120,-120,180,-180,240,-240,300,-300,360,-360];
+      for (const off of offsets){
+        const candidate = doorX + off;
+        if (candidate < 220 || candidate > length-220) continue;
+        if (clearOfReserved(doorFootprint(candidate))){ doorX = candidate; break; }
+      }
+    }
+
+    let standY = GROUND_Y; // y of the surface the door stands on
+
+    if (stepCount > 0){
+      // build a little staircase of platforms leading up to the door
+      let stepY = GROUND_Y;
+      let stepX = doorX - (stepCount) * STEP_W * 0.9;
+      for (let s = 0; s < stepCount; s++){
+        stepY -= STEP_H_GAIN;
+        const px = Math.round(stepX);
+        platforms.push({x: px, y: stepY, w: STEP_W, h: 24});
+        coins.push({x: px + STEP_W/2, y: stepY - 30});
+        stepX += STEP_W * 0.9;
+      }
+      standY = stepY;
+      // final platform right under the door itself
+      const doorPlatX = Math.round(doorX - STEP_W/2);
+      platforms.push({x: doorPlatX, y: standY, w: STEP_W, h: 24});
+    }
+    reserved.push(doorFootprint(doorX));
+
+    doors.push({ x: doorX - 13, y: standY - 70, w: 26, h: 70, subject });
+  });
+
+  // ---- decorative / bonus platforms (vary by tier, give each grade its own look) ----
+  // Each placed platform reserves its own footprint so later ones can't stack
+  // on top of it, and a spot is skipped entirely (never force-placed) if no
+  // clear spot is found near spikes/doors/other platforms.
+  const decorCount = 5 + tier + Math.round((length-2400)/800);
+  const MIN_GAP = 70; // min clear space either side of any decor platform
+  for (let i=0; i<decorCount; i++){
+    const w = 120 + Math.round(rng()*30);
+    let x = null, tries = 0;
+    while (tries < 40){
+      const candidate = 220 + Math.round(rng() * (length - 440 - w));
+      const clear = !reserved.some(([a,b]) => candidate - MIN_GAP < b && candidate + w + MIN_GAP > a);
+      tries++;
+      if (clear){ x = candidate; break; }
+    }
+    if (x === null) continue; // no clean spot left - skip rather than jam/overlap
+    const heightDrop = 90 + Math.round(rng() * (90 + tier*55));
+    const y = Math.max(140, GROUND_Y - heightDrop);
+    platforms.push({x, y, w, h:24});
+    coins.push({x: x + w/2, y: y - 30});
+    reserved.push([x, x + w]);
+  }
+
+  // ---- moving platforms (introduced at mid/high tiers) ----
+  const moverCount = Math.floor(tier/2) + Math.floor((length-2400)/2000);
+  for (let i=0; i<moverCount; i++){
+    const x = 500 + Math.round(rng() * (length - 1000));
+    const y = 220 + Math.round(rng()*160);
+    const axis = i % 2 === 0 ? 'x' : 'y';
+    moving.push({x, y, w:100, h:20, range: 100 + Math.round(rng()*60), speed: 1.1 + tier*0.25, axis, t: rng()*6});
+  }
+
+  // ---- enemies (more numerous and faster at higher tiers) ----
+  // Grades 1-2 (tier 0) are enemy-free: just exploring, coins and doors.
+  const enemyCount = tier === 0 ? 0 : 3 + Math.round(tier*1.3) + levelIdx + Math.round((length-2400)/700);
+  const enemiesOut = [];
+  for (let i=0; i<enemyCount; i++){
+    const center = 350 + Math.round((i+1) * (length-700) / (enemyCount+1));
+    if (reserved.some(([a,b]) => center > a-20 && center < b+20)) continue;
+    const range = 110 + Math.round(rng()*90);
+    const speed = 1.4 + tier*0.22 + levelIdx*0.08 + rng()*0.3;
+    const minX = Math.max(80, center-range);
+    const maxX = Math.min(length-80, center+range);
+    // a bit of visual/behaviour variety at higher tiers: every 3rd enemy
+    // bobs up and down as it patrols (cosmetic only - same hitbox/behaviour)
+    const type = (tier >= 3 && i % 3 === 2) ? 'jumper' : 'walker';
+    enemiesOut.push({x:center, minX, maxX, speed, type});
+  }
+
+  // ---- a few extra ground coins near the start for a gentle intro ----
+  coins.push({x:160,y:GROUND_Y-40},{x:210,y:GROUND_Y-40},{x:260,y:GROUND_Y-40});
+
+  // ---- checkpoint: a flag partway through the (now longer) level, so a ----
+  // death past this point respawns here instead of all the way back at start
+  const checkpointX = Math.round(length * 0.5);
+
+  return {
+    length, flagX: base.flagX, checkpointX,
+    platforms, spikes, coins: coins.filter(Boolean), enemies: enemiesOut, moving, doors,
+  };
+}
+
+let levels, levelIdx, level, LEVEL_WIDTH;
+
+// ---------- Runtime state ----------
+let coins, enemies, movers, doors, player, coinCount, camX, gameState, t, quizActive=false, currentDoor=null, correctTotal=0, wrongTotal=0, flagHintT=0, maxUnlocked=0;
+let xpTotal = 0;
+let subjectStats = { math: {correct:0, wrong:0}, english: {correct:0, wrong:0} };
+let checkpointReached = false;
+let pendingDeathAfterQuiz = false;
+let missedThisQuestion = false; // tracks whether the CURRENT question has had a wrong attempt (for the first-try XP bonus)
+
+function allDoorsSolved(){ return doors.every(d => d.solved); }
+function doorsRemaining(){ return doors.filter(d => !d.solved).length; }
+
+function loadLevel(idx){
+  levelIdx = idx;
+  level = levels[idx];
+  LEVEL_WIDTH = level.length;
+  coins = level.coins.map(c => ({...c, r:9, taken:false, bob: Math.random()*Math.PI*2}));
+  enemies = level.enemies.map(e => ({ x:e.x, y:GROUND_Y-36, w:30, h:36, minX:e.minX, maxX:e.maxX, speed:e.speed, dir:1, alive:true, hp:2, hurtT:0, deathT:0, type:e.type||'walker', bobT:Math.random()*10 }));
+  movers = level.moving.map(m => ({...m, baseX:m.x, baseY:m.y}));
+  doors = level.doors.map(d => ({...d, solved:false}));
+  camX = 0;
+  flagHintT = 0;
+  checkpointReached = false;
+  document.getElementById('levelTag').textContent = `Level ${idx+1} / ${levels.length}`;
+}
+
+function respawnEnemies(){
+  enemies = level.enemies.map(e => ({ x:e.x, y:GROUND_Y-36, w:30, h:36, minX:e.minX, maxX:e.maxX, speed:e.speed, dir:1, alive:true, hp:2, hurtT:0, deathT:0, type:e.type||'walker', bobT:Math.random()*10 }));
+}
+
+function respawnAtCheckpoint(){
+  Object.assign(player, freshPlayer());
+  player.x = Math.min(LEVEL_WIDTH - player.w - 20, level.checkpointX + 20);
+  player.y = GROUND_Y - 44;
+  respawnEnemies();
+  camX = Math.max(0, Math.min(LEVEL_WIDTH - W, player.x - W/2));
+  updateHearts();
+  gameState = 'playing';
+  overlay.style.display = 'none';
+}
+
+function freshPlayer(){
+  return {
+    x: 60, y: GROUND_Y-44, w: 28, h: 44,
+    vx: 0, vy: 0, onGround: false, facing: 1,
+    hp: 3, maxHp: 3, invuln: 0,
+    attacking: 0, attackCooldown: 0,
+    walkCycle: 0, jumpsUsed: 0, jumpKeyLatch: false,
+  };
+}
+
+function initSessionForGrade(){
+  levels = buildLevels(tierForGrade(grade));
+  maxUnlocked = 0;
+  coinCount = 0;
+  correctTotal = 0; wrongTotal = 0;
+  xpTotal = 0;
+  subjectStats = { math: {correct:0, wrong:0}, english: {correct:0, wrong:0} };
+  t = 0;
+  player = freshPlayer();
+  updateCoinHud();
+  updateXpHud();
+}
+
+function enterLevel(idx){
+  loadLevel(idx);
+  const p = freshPlayer();
+  Object.assign(player, p);
+  updateHearts();
+  gameState = 'playing';
+  document.getElementById('levelSelectOverlay').style.display = 'none';
+  overlay.style.display = 'none';
+}
+
+function resetGame(){
+  initSessionForGrade();
+  enterLevel(0);
+}
+
+// ---------- HUD ----------
+function updateHearts(){
+  const el = document.getElementById('hearts');
+  el.innerHTML = '';
+  for (let i=0;i<player.maxHp;i++){
+    const full = i < player.hp;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 32 29');
+    svg.classList.add('heart');
+    svg.innerHTML = `<path d="M16 28 C16 28 2 18.5 2 9.8 C2 4.6 6 1.5 10 1.5 C13 1.5 15.2 3.3 16 5.2 C16.8 3.3 19 1.5 22 1.5 C26 1.5 30 4.6 30 9.8 C30 18.5 16 28 16 28 Z" fill="${full?'#e63946':'rgba(255,255,255,0.15)'}" stroke="#7a1f27" stroke-width="1.5"/>`;
+    el.appendChild(svg);
+  }
+}
+function updateCoinHud(){ document.getElementById('coinCount').textContent = coinCount; }
+function updateXpHud(){ document.getElementById('xpCount').textContent = xpTotal; }
+
+function showProgressOverlay(){
+  document.getElementById('pgXp').textContent = xpTotal;
+  document.getElementById('pgCoins').textContent = coinCount;
+  const m = subjectStats.math, e = subjectStats.english;
+  const mTotal = m.correct + m.wrong, eTotal = e.correct + e.wrong;
+  const mPct = mTotal > 0 ? Math.round(100 * m.correct / mTotal) : null;
+  const ePct = eTotal > 0 ? Math.round(100 * e.correct / eTotal) : null;
+  document.getElementById('pgMathPct').textContent = mPct===null ? 'No attempts yet' : `${mPct}% (${m.correct}/${mTotal})`;
+  document.getElementById('pgEngPct').textContent = ePct===null ? 'No attempts yet' : `${ePct}% (${e.correct}/${eTotal})`;
+  document.getElementById('pgMathBar').style.width = (mPct||0) + '%';
+  document.getElementById('pgEngBar').style.width = (ePct||0) + '%';
+  const note = document.getElementById('progressNote');
+  if (mPct === null && ePct === null){
+    note.textContent = 'Answer some doors to start tracking your progress!';
+  } else if (mPct !== null && ePct !== null){
+    if (Math.abs(mPct - ePct) < 10){
+      note.textContent = "You're doing steady across both subjects — nice work!";
+    } else if (mPct < ePct){
+      note.textContent = 'Focus a bit more on Math doors to even things out.';
+    } else {
+      note.textContent = 'Focus a bit more on English doors to even things out.';
+    }
+  } else {
+    note.textContent = "Keep answering both Math and English doors to see a full picture.";
+  }
+  document.getElementById('progressOverlay').style.display = 'flex';
+}
+document.getElementById('progressBtnInGame').addEventListener('click', () => {
+  if (gameState === 'quiz') return; // don't allow opening mid-question
+  showProgressOverlay();
+});
+document.getElementById('progressCloseBtn').addEventListener('click', () => {
+  document.getElementById('progressOverlay').style.display = 'none';
+});
+
+function showLevelSelect(){
+  document.getElementById('lsGrade').textContent = grade;
+  document.getElementById('lsStats').textContent = `${coinCount} coins · ${correctTotal} correct answers`;
+  const grid = document.getElementById('levelGrid');
+  grid.innerHTML = '';
+  levels.forEach((lvl, idx) => {
+    const unlocked = idx <= maxUnlocked;
+    const card = document.createElement('div');
+    card.className = 'levelCard' + (unlocked ? '' : ' locked');
+    card.innerHTML = `<div class="num">${unlocked ? idx+1 : '🔒'}</div><div class="status">${unlocked ? (idx===0?'Ready':'Unlocked') : 'Locked'}</div>`;
+    if (unlocked){
+      card.addEventListener('click', () => enterLevel(idx));
+    }
+    grid.appendChild(card);
+  });
+  document.getElementById('levelSelectOverlay').style.display = 'flex';
+}
+
+document.getElementById('backBtn').addEventListener('click', () => {
+  if (gameState === 'quiz') return; // don't allow leaving mid-question
+  gameState = 'levelselect';
+  showLevelSelect();
+});
+
+document.getElementById('lsChangeGrade').addEventListener('click', () => {
+  document.getElementById('levelSelectOverlay').style.display = 'none';
+  document.getElementById('gradeOverlay').style.display = 'flex';
+});
+const overlay = document.getElementById('msgOverlay');
+const msgTitle = document.getElementById('msgTitle');
+const msgSub = document.getElementById('msgSub');
+const msgBtn = document.getElementById('msgBtn');
+
+function showOverlay(title, sub, btnText){
+  msgTitle.textContent = title;
+  msgSub.textContent = sub;
+  msgBtn.textContent = btnText;
+  overlay.style.display = 'flex';
+}
+msgBtn.addEventListener('click', () => {
+  overlay.style.display = 'none';
+  if (gameState === 'dead'){
+    if (checkpointReached) respawnAtCheckpoint(); else enterLevel(levelIdx); // retry from checkpoint if reached, else restart level
+  } else if (gameState === 'won-level'){
+    enterLevel(levelIdx+1);
+  } else if (gameState === 'won-final'){
+    showLevelSelect();
+  } else {
+    resetGame();
+  }
+});
+gameState = 'menu-init';
+
+// ---------- Quiz UI ----------
+const quizOverlay = document.getElementById('quizOverlay');
+const quizBadge = document.getElementById('quizBadge');
+const quizQ = document.getElementById('quizQ');
+const quizOptions = document.getElementById('quizOptions');
+const quizFeedback = document.getElementById('quizFeedback');
+let currentQuestion = null;
+let quizLocked = false;
+
+function openQuiz(door){
+  currentDoor = door;
+  quizActive = true;
+  gameState = 'quiz';
+  quizLocked = false;
+  missedThisQuestion = false;
+  quizFeedback.textContent = '';
+  quizBadge.textContent = door.subject === 'math' ? `Math Door · Grade ${grade}` : `English Door · Grade ${grade}`;
+  currentQuestion = door.subject === 'math' ? generateMathQuestion(grade) : generateEnglishQuestion(grade);
+  quizQ.textContent = currentQuestion.q;
+  quizOptions.innerHTML = '';
+  currentQuestion.options.forEach((opt, i) => {
+    const b = document.createElement('button');
+    b.className = 'quizOpt';
+    b.textContent = `${i+1}. ${opt}`;
+    b.addEventListener('click', () => selectQuizOption(i));
+    quizOptions.appendChild(b);
+  });
+  quizOverlay.style.display = 'flex';
+}
+
+function selectQuizOption(i){
+  if (quizLocked || !currentQuestion) return;
+  const btns = [...quizOptions.children];
+  const chosen = currentQuestion.options[i];
+  if (chosen === undefined) return;
+  quizLocked = true;
+  const isCorrect = chosen === currentQuestion.answer;
+  btns.forEach((b, idx) => {
+    if (currentQuestion.options[idx] === currentQuestion.answer) b.classList.add('correct');
+    else if (idx === i && !isCorrect) b.classList.add('wrong');
+  });
+  if (isCorrect){
+    correctTotal++;
+    subjectStats[currentDoor.subject].correct++;
+    const gained = 10 + (missedThisQuestion ? 0 : 5);
+    xpTotal += gained;
+    updateXpHud();
+    quizFeedback.textContent = `Correct! +${gained} XP · Door opening...`;
+    quizFeedback.style.color = '#8ef29a';
+    setTimeout(() => {
+      currentDoor.solved = true;
+      closeQuiz();
+    }, 700);
+  } else {
+    wrongTotal++;
+    missedThisQuestion = true;
+    subjectStats[currentDoor.subject].wrong++;
+    quizMistakeDamage();
+    quizFeedback.textContent = 'Not quite — that cost a heart!';
+    quizFeedback.style.color = '#ff9a9a';
+    setTimeout(() => {
+      if (pendingDeathAfterQuiz){
+        pendingDeathAfterQuiz = false;
+        closeQuiz();
+        triggerDeath('A wrong answer cost your last heart! ' +
+          `You gathered ${coinCount} coins and ${correctTotal} correct answers before falling. Try again?`);
+        return;
+      }
+      quizLocked = false;
+      quizFeedback.textContent = '';
+      btns.forEach(b => b.classList.remove('correct','wrong'));
+      currentQuestion = currentDoor.subject === 'math' ? generateMathQuestion(grade) : generateEnglishQuestion(grade);
+      quizQ.textContent = currentQuestion.q;
+      currentQuestion.options.forEach((opt, idx) => { btns[idx].textContent = `${idx+1}. ${opt}`; });
+    }, 900);
+  }
+}
+
+// A wrong quiz answer costs a heart, same pool as combat/hazard damage,
+// but bypasses the normal invulnerability/gameState gate (the quiz has its
+// own overlay open, not 'playing') so it always applies immediately.
+function quizMistakeDamage(){
+  player.hp = Math.max(0, player.hp - 1);
+  updateHearts();
+  if (player.hp <= 0) pendingDeathAfterQuiz = true;
+}
+
+function closeQuiz(){
+  quizActive = false;
+  quizOverlay.style.display = 'none';
+  gameState = 'playing';
+  // small backward nudge so player doesn't immediately re-trigger overlap oddly
+  player.x -= player.facing * 4;
+}
+
+// ---------- Collision helpers ----------
+function rectsOverlap(a,b){
+  return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+}
+
+function resolvePlatforms(entity, plats, prevBottom){
+  entity.onGround = false;
+  const newBottom = entity.y + entity.h;
+  const sweepFrom = prevBottom !== undefined ? prevBottom : newBottom;
+  for (const p of plats){
+    if (entity.x < p.x+p.w && entity.x+entity.w > p.x &&
+        entity.vy >= 0 &&
+        sweepFrom <= p.y + 1 && newBottom >= p.y){
+      entity.y = p.y - entity.h;
+      entity.vy = 0;
+      entity.onGround = true;
+    }
+  }
+}
+
+function resolveDoors(entity){
+  for (const d of doors){
+    if (d.solved) continue;
+    if (rectsOverlap(entity, d)){
+      // block: push back to whichever side entity came from
+      if (entity.x + entity.w/2 < d.x + d.w/2){
+        entity.x = d.x - entity.w;
+      } else {
+        entity.x = d.x + d.w;
+      }
+      entity.vx = 0;
+      // trigger quiz if not already active
+      if (!quizActive && gameState === 'playing') openQuiz(d);
+    }
+  }
+}
+
+// ---------- Update ----------
+function update(dt){
+  if (gameState !== 'playing') return;
+  t += dt;
+
+  const speed = 3.6;
+  if (keys['ArrowLeft']){ player.vx = -speed; player.facing = -1; }
+  else if (keys['ArrowRight']){ player.vx = speed; player.facing = 1; }
+  else { player.vx *= Math.pow(GROUND_FRICTION, dt); if (Math.abs(player.vx)<0.05) player.vx = 0; }
+
+  const jumpPressed = keys['PageUp'];
+  if (jumpPressed && !player.jumpKeyLatch){
+    if (player.onGround){
+      player.vy = -12.5;
+      player.onGround = false;
+      player.jumpsUsed = 1;
+    } else if (player.jumpsUsed < 2){
+      player.vy = -11;
+      player.jumpsUsed++;
+    }
+    player.jumpKeyLatch = true;
+  }
+  if (!jumpPressed) player.jumpKeyLatch = false;
+
+  if (player.attackCooldown > 0) player.attackCooldown = Math.max(0, player.attackCooldown - dt);
+  if (keys['Space'] && player.attackCooldown === 0 && player.attacking === 0){
+    player.attacking = 10;
+    player.attackCooldown = 13;
+  }
+  if (player.attacking > 0) player.attacking = Math.max(0, player.attacking - dt);
+
+  player.vy += GRAVITY*dt;
+  if (player.vy > 16) player.vy = 16;
+  const prevBottom = player.y + player.h;
+  player.x += player.vx*dt;
+  player.y += player.vy*dt;
+
+  if (player.x < 0) player.x = 0;
+  if (player.x + player.w > LEVEL_WIDTH) player.x = LEVEL_WIDTH - player.w;
+
+  if (!checkpointReached && level.checkpointX && player.x > level.checkpointX){
+    checkpointReached = true;
+  }
+
+  // moving platforms update + carry player
+  for (const m of movers){
+    m.t += 0.02*m.speed*dt;
+    if (m.axis === 'x') m.x = m.baseX + Math.sin(m.t)*m.range;
+    else m.y = m.baseY + Math.sin(m.t)*m.range;
+  }
+
+  const allPlats = level.platforms.concat(movers);
+  resolvePlatforms(player, allPlats, prevBottom);
+  if (player.onGround) player.jumpsUsed = 0;
+
+  resolveDoors(player);
+  if (gameState !== 'playing') { render(); return; }
+
+  if (player.y > H + 200){
+    damagePlayer(1, true);
+    player.x = Math.max(60, player.x - 200);
+    player.y = GROUND_Y - 44;
+    player.vy = 0;
+  }
+
+  if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+  if (Math.abs(player.vx) > 0.3 && player.onGround) player.walkCycle += 0.25*dt;
+
+  for (const s of level.spikes){
+    if (rectsOverlap(player, s)) damagePlayer(1, true);
+  }
+
+  for (const c of coins){
+    if (c.taken) continue;
+    c.bob += 0.12*dt;
+    const cb = {x:c.x-c.r, y:c.y-c.r, w:c.r*2, h:c.r*2};
+    if (rectsOverlap(player, cb)){ c.taken = true; coinCount++; updateCoinHud(); }
+  }
+
+  const swordBox = player.attacking > 4 ? {
+    x: player.facing === 1 ? player.x+player.w-4 : player.x - 26,
+    y: player.y+8, w: 30, h: 22
+  } : null;
+
+  for (const e of enemies){
+    if (!e.alive){ if (e.deathT > 0) e.deathT = Math.max(0, e.deathT - dt); continue; }
+    e.x += e.dir * e.speed * dt;
+    if (e.x < e.minX){ e.x = e.minX; e.dir = 1; }
+    if (e.x + e.w > e.maxX){ e.x = e.maxX - e.w; e.dir = -1; }
+    if (e.hurtT > 0) e.hurtT = Math.max(0, e.hurtT - dt);
+    if (e.type === 'jumper') e.bobT = (e.bobT||0) + dt;
+
+    if (swordBox && rectsOverlap(swordBox, e)){
+      e.hp -= 1; e.hurtT = 8; e.x += e.dir * -6;
+      if (e.hp <= 0){ e.alive = false; e.deathT = 20; }
+    }
+    if (e.alive && player.invuln === 0 && rectsOverlap(player, e)){
+      damagePlayer(1, false);
+      player.vx = (player.x < e.x ? -1 : 1) * 5;
+      player.vy = -6;
+    }
+  }
+
+  const flagRect = {x: level.flagX, y: GROUND_Y-90, w:26, h:90};
+  if (rectsOverlap(player, flagRect) && gameState === 'playing'){
+    if (!allDoorsSolved()){
+      flagHintT = 100;
+      if (player.x + player.w/2 < flagRect.x + flagRect.w/2){
+        player.x = flagRect.x - player.w;
+      } else {
+        player.x = flagRect.x + flagRect.w;
+      }
+      player.vx = 0;
+    } else if (levelIdx === levels.length - 1){
+      maxUnlocked = levels.length - 1;
+      gameState = 'won-final';
+      setTimeout(() => showOverlay('Adventure Complete!', `Grade ${grade} scholar-knight! ${coinCount} coins collected, ${correctTotal} correct answers (${wrongTotal} retries). Well fought!`, 'Choose a Level'), 300);
+    } else {
+      maxUnlocked = Math.max(maxUnlocked, levelIdx+1);
+      gameState = 'won-level';
+      setTimeout(() => showOverlay(`Level ${levelIdx+1} Cleared!`, `${coinCount} coins so far, ${correctTotal} correct answers. Next level awaits!`, 'Next Level'), 250);
+    }
+  }
+  if (flagHintT > 0) flagHintT = Math.max(0, flagHintT - dt);
+
+  const targetCam = player.x - W/2 + player.w/2;
+  camX += (targetCam - camX) * Math.min(1, 0.12*dt);
+  camX = Math.max(0, Math.min(LEVEL_WIDTH - W, camX));
+}
+
+function damagePlayer(amount, fromHazard){
+  if (player.invuln > 0 || gameState !== 'playing') return;
+  player.hp -= amount;
+  player.invuln = 70;
+  updateHearts();
+  if (player.hp <= 0){
+    player.hp = 0;
+    updateHearts();
+    gameState = 'dead';
+    triggerDeath(`You gathered ${coinCount} coins and answered ${correctTotal} questions before falling. Try again?`);
+  }
+}
+
+function triggerDeath(message){
+  gameState = 'dead';
+  setTimeout(() => showOverlay('You Fell...', message, 'Retry'), 400);
+}
+
+// ---------- Drawing ----------
+function drawBackground(){
+  ctx.save();
+  ctx.translate(-camX*0.3, 0);
+  ctx.fillStyle = '#bfe3b0';
+  for (let i=0;i<10;i++){
+    const bx = i*420;
+    ctx.beginPath();
+    ctx.ellipse(bx+200, GROUND_Y+60, 260, 120, 0, Math.PI, 0);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.translate(-camX*0.15, 0);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let i=0;i<12;i++){
+    const cx = i*300+80, cy = 70 + (i%3)*40;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 40, 20, 0, 0, Math.PI*2);
+    ctx.ellipse(cx+30, cy+6, 30, 16, 0, 0, Math.PI*2);
+    ctx.ellipse(cx-30, cy+8, 26, 14, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPlatform(p){
+  ctx.fillStyle = '#8b5a2b';
+  ctx.fillRect(p.x-camX, p.y+10, p.w, p.h||24);
+  ctx.fillStyle = '#4c9a4c';
+  ctx.fillRect(p.x-camX, p.y, p.w, 14);
+  ctx.fillStyle = '#5db35d';
+  for (let gx=0; gx<p.w; gx+=14){ ctx.fillRect(p.x-camX+gx, p.y-4, 8, 8); }
+}
+
+function drawSpikes(){
+  ctx.fillStyle = '#7d7d8a';
+  for (const s of level.spikes){
+    const n = Math.round(s.w/14);
+    for (let i=0;i<n;i++){
+      const sx = s.x - camX + i*14;
+      ctx.beginPath();
+      ctx.moveTo(sx, s.y+s.h);
+      ctx.lineTo(sx+7, s.y);
+      ctx.lineTo(sx+14, s.y+s.h);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
+function drawCoins(){
+  for (const c of coins){
+    if (c.taken) continue;
+    const yy = c.y + Math.sin(c.bob)*4;
+    ctx.save();
+    ctx.translate(c.x-camX, yy);
+    ctx.fillStyle = '#ffd54a'; ctx.strokeStyle = '#c9962e'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0,0,c.r,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff3c2'; ctx.beginPath(); ctx.arc(-3,-3,3,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawDoors(){
+  for (const d of doors){
+    if (d.solved) continue;
+    const dx = d.x - camX;
+    const grad = d.subject === 'math' ? '#4a6fa5' : '#a54a7a';
+    ctx.fillStyle = grad;
+    ctx.fillRect(dx, d.y, d.w, d.h);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(dx+2, d.y+2, d.w-4, d.h-4);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(d.subject === 'math' ? '∑' : 'Ab', dx+d.w/2, d.y+d.h/2+5);
+    ctx.textAlign = 'left';
+  }
+}
+
+function drawFlag(){
+  const fx = level.flagX - camX;
+  const locked = !allDoorsSolved();
+  ctx.fillStyle = '#6b4a2b';
+  ctx.fillRect(fx, GROUND_Y-90, 6, 90);
+  ctx.fillStyle = locked ? '#8a8a92' : '#e63946';
+  ctx.beginPath();
+  ctx.moveTo(fx+6, GROUND_Y-84);
+  ctx.lineTo(fx+40, GROUND_Y-74);
+  ctx.lineTo(fx+6, GROUND_Y-64);
+  ctx.closePath();
+  ctx.fill();
+  if (locked){
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.beginPath();
+    ctx.arc(fx+3, GROUND_Y-100, 11, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd54a';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🔒', fx+3, GROUND_Y-96);
+    ctx.textAlign = 'left';
+  }
+  if (flagHintT > 0){
+    const alpha = Math.min(1, flagHintT/30);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    const label = `Answer all doors first (${doorsRemaining()} left)`;
+    ctx.font = 'bold 15px sans-serif';
+    const tw = ctx.measureText(label).width;
+    ctx.fillRect(fx+13-tw/2, GROUND_Y-150, tw+20, 28);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, fx+13, GROUND_Y-131);
+    ctx.textAlign = 'left';
+    ctx.restore();
+  }
+}
+
+function drawCheckpoint(){
+  if (!level.checkpointX) return;
+  const cx = level.checkpointX - camX;
+  if (cx < -40 || cx > W+40) return; // off-screen, skip
+  const reached = checkpointReached;
+  ctx.fillStyle = '#6b4a2b';
+  ctx.fillRect(cx, GROUND_Y-70, 5, 70);
+  ctx.fillStyle = reached ? '#4caf50' : '#8a8a92';
+  ctx.beginPath();
+  ctx.moveTo(cx+5, GROUND_Y-64);
+  ctx.lineTo(cx+32, GROUND_Y-56);
+  ctx.lineTo(cx+5, GROUND_Y-48);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawKnight(px, py, facing, walkCycle, attacking, hurt, onGround){
+  ctx.save();
+  ctx.translate(px, py);
+  if (facing === -1){ ctx.translate(28,0); ctx.scale(-1,1); }
+  const legSwing = onGround ? Math.sin(walkCycle)*7 : 0;
+  ctx.fillStyle = '#3b3f5c';
+  ctx.fillRect(6, 30 + Math.max(0,legSwing*0.3), 6, 12 - Math.max(0,legSwing*0.3));
+  ctx.fillRect(16, 30 + Math.max(0,-legSwing*0.3), 6, 12 + Math.max(0,-legSwing*0.3));
+  ctx.fillStyle = hurt ? '#ff8a8a' : '#4a6fa5';
+  ctx.fillRect(4, 14, 20, 20);
+  ctx.fillStyle = '#caa24a';
+  ctx.fillRect(4, 26, 20, 4);
+  ctx.fillStyle = '#f2c396';
+  ctx.fillRect(6, 2, 16, 14);
+  ctx.fillStyle = '#c7ccd6';
+  ctx.fillRect(4, 0, 20, 8);
+  ctx.fillRect(4, 6, 4, 6);
+  ctx.fillStyle = '#2a2d3a';
+  ctx.fillRect(9, 8, 10, 3);
+  ctx.fillStyle = '#e63946';
+  ctx.fillRect(12, -6, 5, 8);
+  ctx.fillStyle = '#7a5a3a';
+  ctx.fillRect(1, 16, 5, 12);
+  ctx.save();
+  ctx.translate(22, 18);
+  let swingAngle;
+  if (attacking > 0){
+    const prog = 1 - attacking/10;
+    swingAngle = -1.4 + prog*2.6;
+  } else { swingAngle = -0.3; }
+  ctx.rotate(swingAngle);
+  ctx.fillStyle = '#f2c396';
+  ctx.fillRect(-3, -3, 8, 8);
+  ctx.fillStyle = '#d9d9e3';
+  ctx.fillRect(4, -2, 22, 4);
+  ctx.fillStyle = '#8a6a2a';
+  ctx.fillRect(0, -5, 5, 10);
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawEnemy(e){
+  if (!e.alive && e.deathT <= 0) return;
+  const ex = e.x - camX;
+  const bobY = (e.alive && e.type === 'jumper') ? -Math.abs(Math.sin((e.bobT||0)*0.12))*12 : 0;
+  ctx.save();
+  ctx.translate(ex, e.y + bobY);
+  const alpha = e.alive ? 1 : Math.max(0, e.deathT/20);
+  ctx.globalAlpha = alpha;
+  const flash = e.hurtT > 0 && (e.hurtT % 4 < 2);
+  ctx.fillStyle = flash ? '#ffffff' : '#5c2e46';
+  ctx.fillRect(2, 8, e.w-4, e.h-8);
+  ctx.fillStyle = flash ? '#ffffff' : '#7a3f5e';
+  ctx.fillRect(4, 0, e.w-8, 12);
+  ctx.fillStyle = '#ffcf4a';
+  ctx.fillRect(e.dir === 1 ? e.w-11 : 5, 4, 4, 4);
+  ctx.fillStyle = '#2a1420';
+  ctx.fillRect(e.w/2-2, -4, 4, 6);
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
+function drawPlayer(){
+  const hurt = player.invuln > 0 && (player.invuln % 8 < 4);
+  drawKnight(player.x-camX, player.y, player.facing, player.walkCycle, player.attacking, hurt, player.onGround);
+}
+
+function render(){
+  ctx.clearRect(0,0,W,H);
+  drawBackground();
+  for (const p of level.platforms) drawPlatform(p);
+  for (const m of movers) drawPlatform(m);
+  drawSpikes();
+  drawCoins();
+  drawCheckpoint();
+  drawDoors();
+  drawFlag();
+  for (const e of enemies) drawEnemy(e);
+  drawPlayer();
+}
+
+let lastFrameTime = null;
+function loop(now){
+  if (lastFrameTime === null) lastFrameTime = now;
+  let delta = now - lastFrameTime;
+  lastFrameTime = now;
+  // clamp delta to avoid huge jumps (tab switch, lag spike) and normalize to a 60fps baseline
+  let dt = Math.min(delta, 50) / (1000/60);
+  if (!isFinite(dt) || dt <= 0) dt = 1;
+
+  update(dt);
+  if (gameState === 'playing') render();
+  requestAnimationFrame(loop);
+}
+
+// initial idle render (before grade select) - draw simple placeholder
+levels = buildLevels();
+level = levels[0];
+LEVEL_WIDTH = level.length;
+coins = []; enemies = []; movers = []; doors = [];
+player = {x:60,y:GROUND_Y-44,w:28,h:44,vx:0,vy:0,onGround:true,facing:1,hp:3,maxHp:3,invuln:0,attacking:0,attackCooldown:0,walkCycle:0,jumpsUsed:0,jumpKeyLatch:false};
+camX = 0;
+render();
+
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
